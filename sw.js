@@ -1,5 +1,5 @@
 // Opcional: súbelo junto a index.html para que la app abra sin conexión.
-const CACHE = 'hoy-v4';
+const CACHE = 'hoy-v5';
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', './index.html'])));
   self.skipWaiting();
