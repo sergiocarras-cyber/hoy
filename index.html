@@ -87,10 +87,12 @@ h2 button{font-size:16px;font-weight:500;color:var(--acc)}
 .next .when small{display:block;font-size:11px;font-weight:600;opacity:.8}
 
 /* Cambio de pantalla deslizando */
-@keyframes fromR{from{transform:translateX(36px);opacity:0}to{transform:none;opacity:1}}
-@keyframes fromL{from{transform:translateX(-36px);opacity:0}to{transform:none;opacity:1}}
-.view.inR{animation:fromR .28s var(--ease)}
-.view.inL{animation:fromL .28s var(--ease)}
+@keyframes fromR{from{transform:translateX(70%) scale(.94);opacity:.2}to{transform:none;opacity:1}}
+@keyframes fromL{from{transform:translateX(-70%) scale(.94);opacity:.2}to{transform:none;opacity:1}}
+.view.inR{animation:fromR .32s var(--ease)}
+.view.inL{animation:fromL .32s var(--ease)}
+html,body{overflow-x:hidden}
+.view{will-change:transform;transform-origin:50% 30vh}
 
 /* Línea de tiempo */
 .ev{display:grid;grid-template-columns:50px 24px minmax(0,1fr);column-gap:8px}
@@ -691,22 +693,46 @@ body.sheet-open{overflow:hidden}
     });
     window.scrollTo(0, 0); render();
   }
-  // Deslizar a izquierda/derecha para cambiar de pantalla
+  // Deslizar a izquierda/derecha: la pantalla sigue al dedo y pasa de página
   (() => {
-    let x0 = null, y0 = 0, t0 = 0;
+    let x0 = null, y0 = 0, t0 = 0, mode = null, cur = null, lastX = 0, lastT = 0, vel = 0;
+    const W = () => innerWidth;
+    const reset = () => { if (cur) { cur.style.transition = ''; cur.style.transform = ''; cur.style.opacity = ''; } };
     document.addEventListener('touchstart', e => {
       const tch = e.touches[0];
       if (e.touches.length > 1 || document.body.classList.contains('sheet-open') || e.target.closest('#cal, input, textarea, .seg')
-          || tch.clientX < 24 || tch.clientX > innerWidth - 24) { x0 = null; return; }   // los bordes son del gesto de iOS
-      x0 = tch.clientX; y0 = tch.clientY; t0 = Date.now();
+          || tch.clientX < 18 || tch.clientX > innerWidth - 18) { x0 = null; return; }   // los bordes son del gesto de iOS
+      x0 = lastX = tch.clientX; y0 = tch.clientY; t0 = lastT = Date.now(); mode = null; vel = 0;
+      cur = document.querySelector('.view.on');
     }, { passive:true });
-    document.addEventListener('touchend', e => {
+    document.addEventListener('touchmove', e => {
       if (x0 == null) return;
-      const tch = e.changedTouches[0], dx = tch.clientX - x0, dy = tch.clientY - y0; x0 = null;
-      if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.6 || Date.now() - t0 > 700) return;
+      const tch = e.touches[0], dx = tch.clientX - x0, dy = tch.clientY - y0;
+      if (!mode) {
+        if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) mode = 'h';
+        else if (Math.abs(dy) > 8) { x0 = null; return; }
+        else return;
+      }
+      e.preventDefault();
+      const now = Date.now(); vel = (tch.clientX - lastX) / Math.max(1, now - lastT); lastX = tch.clientX; lastT = now;
+      const k = ORDER.indexOf(view) + (dx < 0 ? 1 : -1), edge = k < 0 || k >= ORDER.length;
+      const x = edge ? dx * .22 : dx;                                   // en los extremos, resistencia
+      cur.style.transition = 'none';
+      cur.style.transform = `translateX(${x}px) scale(${1 - Math.min(Math.abs(x) / W(), 1) * .06})`;
+      cur.style.opacity = 1 - Math.min(Math.abs(x) / W(), 1) * .6;
+    }, { passive:false });
+    const end = e => {
+      if (x0 == null || mode !== 'h') { x0 = null; return; }
+      const dx = e.changedTouches[0].clientX - x0; x0 = null;
       const k = ORDER.indexOf(view) + (dx < 0 ? 1 : -1);
-      if (k >= 0 && k < ORDER.length) go(ORDER[k]);
-    }, { passive:true });
+      const pass = k >= 0 && k < ORDER.length && (Math.abs(dx) > W() * .25 || (Math.abs(vel) > .35 && Math.sign(vel) === Math.sign(dx) && Math.abs(dx) > 30));
+      cur.style.transition = 'transform .2s var(--ease), opacity .2s';
+      if (!pass) { cur.style.transform = ''; cur.style.opacity = ''; setTimeout(reset, 220); return; }
+      cur.style.transform = `translateX(${dx < 0 ? -W() : W()}px) scale(.94)`; cur.style.opacity = '0';
+      const c = cur; setTimeout(() => { c.style.transition = 'none'; c.style.transform = ''; c.style.opacity = ''; go(ORDER[k]); }, 170);
+    };
+    document.addEventListener('touchend', end);
+    document.addEventListener('touchcancel', () => { x0 = null; reset(); });
   })();
   $('#toCal').onclick = () => { calSel = today(); calMonth = parseKey(today()); calMonth.setDate(1); go('cal'); };
   $('#prevM').innerHTML = icon(P.left); $('#nextM').innerHTML = icon(P.right);
