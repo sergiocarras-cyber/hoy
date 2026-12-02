@@ -64,18 +64,33 @@ h2 button{font-size:16px;font-weight:500;color:var(--acc)}
 .stat svg{font-size:18px;margin-top:1px}
 .stat b{color:var(--t1);font-weight:600}
 
-/* Siguiente */
-.next{display:block;width:100%;margin-top:16px;padding:16px 18px;border-radius:22px;
-  background:linear-gradient(135deg,color-mix(in srgb,var(--c) 16%,var(--card)),color-mix(in srgb,var(--c) 6%,var(--card)));
-  box-shadow:var(--shadow);border:1px solid color-mix(in srgb,var(--c) 22%,transparent)}
-.next .hd{display:flex;justify-content:space-between;align-items:center;gap:10px}
+/* Resumen en píldoras */
+.pills{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.pl{display:flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:17px;background:var(--card);box-shadow:var(--shadow);font-size:14px;color:var(--t2)}
+.pl b{color:var(--t1);font-weight:600}
+.pl svg{font-size:15px}
+.pl.hot{background:color-mix(in srgb,#F29447 14%,var(--card));color:#D9772F}
+.pl.hot b{color:#D9772F}
+.mini{width:18px;height:18px;transform:rotate(-90deg)}
+.mini circle{fill:none;stroke-width:4}
+
+/* Siguiente (compacto) */
+.next{display:flex;align-items:center;gap:12px;width:100%;margin-top:14px;padding:12px 14px;border-radius:18px;
+  background:color-mix(in srgb,var(--c) 12%,var(--card));box-shadow:var(--shadow);border:1px solid color-mix(in srgb,var(--c) 22%,transparent)}
 .badge{font-size:12px;font-weight:700;letter-spacing:.06em;color:#fff;background:var(--c);padding:4px 10px;border-radius:99px}
-.next .when{font-size:15px;font-weight:600;color:var(--c)}
-.next .bd{display:flex;align-items:center;gap:14px;margin-top:12px}
-.tile{width:56px;height:56px;border-radius:16px;display:grid;place-items:center;font-size:26px;color:var(--c);background:color-mix(in srgb,var(--c) 18%,transparent);flex:none}
-.next .tt{font-size:22px;font-weight:700;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.next .s{font-size:16px;color:var(--t2);margin-top:2px}
-.next .p{font-size:14px;color:var(--t2);margin-top:2px;display:flex;align-items:center;gap:5px}
+.tile{width:44px;height:44px;border-radius:13px;display:grid;place-items:center;font-size:21px;color:var(--c);background:color-mix(in srgb,var(--c) 18%,transparent);flex:none}
+.next .tx{flex:1;min-width:0}
+.next .k{font-size:12px;font-weight:700;letter-spacing:.05em;color:var(--c)}
+.next .tt{font-size:18px;font-weight:700;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.next .s{font-size:14px;color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.next .when{font-size:15px;font-weight:700;color:var(--c);text-align:right;flex:none;line-height:1.1}
+.next .when small{display:block;font-size:11px;font-weight:600;opacity:.8}
+
+/* Cambio de pantalla deslizando */
+@keyframes fromR{from{transform:translateX(36px);opacity:0}to{transform:none;opacity:1}}
+@keyframes fromL{from{transform:translateX(-36px);opacity:0}to{transform:none;opacity:1}}
+.view.inR{animation:fromR .28s var(--ease)}
+.view.inL{animation:fromL .28s var(--ease)}
 
 /* Línea de tiempo */
 .ev{display:grid;grid-template-columns:50px 24px minmax(0,1fr);column-gap:8px}
@@ -215,13 +230,8 @@ body.sheet-open{overflow:hidden}
   <!-- HOY -->
   <section class="view on" id="v-hoy">
     <div class="kick" id="hKick"></div>
-    <h1 id="hHello"></h1>
-    <p class="lead" id="hLead"></p>
-    <div class="card sum">
-      <div class="ring"><svg viewBox="0 0 100 100"><circle class="bgc" cx="50" cy="50" r="42"/><circle class="fgc" id="ringFg" cx="50" cy="50" r="42"/></svg>
-        <div><b class="num" id="ringPct">0%</b><small>del día</small></div></div>
-      <div class="stats" id="stats"></div>
-    </div>
+    <h1>Hoy</h1>
+    <div class="pills" id="stats"></div>
     <button class="next" id="next"></button>
     <h2>Agenda de hoy <button id="toCal">Calendario</button></h2>
     <div id="hAgenda"></div>
@@ -532,38 +542,34 @@ body.sheet-open{overflow:hidden}
   function renderHoy() {
     const t = today(), nm = nowMin(), h = new Date().getHours();
     $('#hKick').textContent = fmt(t, { weekday:'long', day:'numeric', month:'long' });
-    $('#hHello').textContent = (h < 6 ? '¡Buenas noches' : h < 14 ? '¡Buenos días' : h < 21 ? '¡Buenas tardes' : '¡Buenas noches') + (S.name ? ', ' + S.name : '') + '!';
     const all = itemsOn(t), timed = all.filter(i => i.time), tk = all.filter(i => !i.time);
-    const hot = S.items.filter(i => HOT(i.cat) && !i.done && i.date >= t && daysBetween(t, i.date) <= 7).sort((a,b) => a.date.localeCompare(b.date))[0];
-    $('#hLead').textContent = hot ? `${hot.text} ${inDays(hot.date)}.` : !all.length ? 'Día libre. ¡Disfrútalo!' : all.every(i => isDone(i, t)) ? '¡Lo tienes todo hecho!' : 'Tu día está organizado.';
     const done = all.filter(i => isDone(i, t)).length, pct = all.length ? Math.round(done / all.length * 100) : 0;
-    $('#ringPct').textContent = pct + '%';
-    const C = 2 * Math.PI * 42, fg = $('#ringFg'); fg.style.strokeDasharray = C; fg.style.strokeDashoffset = C * (1 - pct / 100);
-    // tiempo libre: desde ahora (o 8:00) hasta las 23:00, menos lo que queda por hacer con hora
     const from = Math.max(nm, 8 * 60), to = 23 * 60;
     let busy = 0; timed.filter(i => !isDone(i, t)).forEach(i => { busy += Math.max(0, Math.min(endOf(i), to) - Math.max(mins(i.time), from)); });
-    const free = Math.max(0, to - from - busy), ahead = timed.filter(i => !isDone(i, t) && endOf(i) > nm).length;
-    const st = $('#stats'); st.innerHTML = '';
-    const stat = (p, color, b, rest) => { const s = el('div', 'stat'); s.innerHTML = icon(p); s.firstChild.style.color = color; const x = el('span'); x.append(el('b', null, b), ' ' + rest); s.append(x); st.append(s); };
-    stat(P.cal, '#7B7FF2', `${timed.length} ${timed.length === 1 ? 'actividad' : 'actividades'}`, ahead ? `· ${ahead} por delante` : '');
-    stat(P.hour, '#45B97C', human(free), 'libres hoy');
-    const tko = tk.filter(i => !isDone(i, t)).length;
-    stat(P.tasks, '#F29447', `${tko} ${tko === 1 ? 'tarea' : 'tareas'}`, 'para hoy');
+    const free = Math.max(0, to - from - busy), tko = tk.filter(i => !isDone(i, t)).length;
+    const hot = S.items.filter(i => HOT(i.cat) && !i.done && i.date > t && daysBetween(t, i.date) <= 7).sort((a,b) => a.date.localeCompare(b.date))[0];
 
-    // Siguiente
+    const st = $('#stats'); st.innerHTML = '';
+    const pill = (cls, html, b, rest, fn) => { const s = el('button', 'pl' + (cls ? ' ' + cls : '')); s.innerHTML = html; s.append(el('b', null, b)); if (rest) s.append(rest); if (fn) s.onclick = fn; st.append(s); };
+    const C = 2 * Math.PI * 7;
+    if (all.length) pill('', `<svg class="mini" viewBox="0 0 18 18"><circle cx="9" cy="9" r="7" stroke="color-mix(in srgb,#7B7FF2 22%,transparent)"/><circle cx="9" cy="9" r="7" stroke="#7B7FF2" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - pct / 100)}"/></svg>`, pct + '%', ' hecho');
+    pill('', icon(P.hour).replace('<svg', '<svg style="color:#45B97C"'), human(free), ' libres');
+    if (tko) pill('', icon(P.tasks).replace('<svg', '<svg style="color:#F29447"'), String(tko), tko === 1 ? ' tarea' : ' tareas', () => go('tasks'));
+    if (hot) pill('hot', icon(tOf(hot).p), hot.text.length > 18 ? hot.text.slice(0, 17) + '…' : hot.text, ' ' + inDays(hot.date), () => openForm(hot, hot.date));
+
+    // Siguiente / Ahora
     const nx = $('#next'), op = timed.filter(i => !isDone(i, t));
     const cur = op.find(i => mins(i.time) <= nm && nm < endOf(i)), nxt = op.filter(i => mins(i.time) > nm)[0];
     const it = cur || nxt;
     nx.style.display = it ? '' : 'none';
     if (it) {
       const ty = tOf(it); nx.innerHTML = ''; nx.style.setProperty('--c', ty.c);
-      const hd = el('div', 'hd'); hd.append(el('span', 'badge', cur ? 'AHORA' : 'SIGUIENTE'),
-        el('span', 'when num', cur ? `Quedan ${human(endOf(it) - nm)}` : `Empieza en ${human(mins(it.time) - nm)}`));
-      const bd = el('div', 'bd'), tile = el('div', 'tile'); tile.innerHTML = icon(ty.p);
-      const tx = el('div'); tx.style.minWidth = '0';
-      tx.append(el('div', 'tt', it.text), el('div', 's num', `${it.time} – ${hhmm(endOf(it))}`));
-      if (it.place) { const p = el('div', 'p'); p.innerHTML = icon(P.pin); p.append(it.place); tx.append(p); }
-      bd.append(tile, tx); nx.append(hd, bd);
+      const tile = el('div', 'tile'); tile.innerHTML = icon(ty.p);
+      const tx = el('div', 'tx');
+      tx.append(el('div', 'k', cur ? 'AHORA' : 'SIGUIENTE'), el('div', 'tt', it.text),
+        el('div', 's num', [`${it.time} – ${hhmm(endOf(it))}`, it.place].filter(Boolean).join(' · ')));
+      const w = el('div', 'when num', human(cur ? endOf(it) - nm : mins(it.time) - nm)); w.prepend(el('small', null, cur ? 'quedan' : 'en'));
+      nx.append(tile, tx, w);
       nx.onclick = () => openForm(it, t);
     }
     agenda($('#hAgenda'), t);
@@ -672,13 +678,36 @@ body.sheet-open{overflow:hidden}
     const [n, p] = TABS[b.dataset.v]; b.innerHTML = icon(p); b.append(n);
     b.onclick = () => go(b.dataset.v);
   });
+  const ORDER = ['hoy', 'cal', 'tasks', 'me'];
   function go(v) {
     if (v === view) { window.scrollTo({ top:0, behavior:'smooth' }); return; }
+    const fwd = ORDER.indexOf(v) > ORDER.indexOf(view);
     view = v; showDone = false; buzz(4);
     document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.v === v));
-    document.querySelectorAll('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
+    document.querySelectorAll('.view').forEach(s => {
+      s.classList.remove('inR', 'inL');
+      const on = s.id === 'v-' + v; s.classList.toggle('on', on);
+      if (on) { void s.offsetWidth; s.classList.add(fwd ? 'inR' : 'inL'); }
+    });
     window.scrollTo(0, 0); render();
   }
+  // Deslizar a izquierda/derecha para cambiar de pantalla
+  (() => {
+    let x0 = null, y0 = 0, t0 = 0;
+    document.addEventListener('touchstart', e => {
+      const tch = e.touches[0];
+      if (e.touches.length > 1 || document.body.classList.contains('sheet-open') || e.target.closest('#cal, input, textarea, .seg')
+          || tch.clientX < 24 || tch.clientX > innerWidth - 24) { x0 = null; return; }   // los bordes son del gesto de iOS
+      x0 = tch.clientX; y0 = tch.clientY; t0 = Date.now();
+    }, { passive:true });
+    document.addEventListener('touchend', e => {
+      if (x0 == null) return;
+      const tch = e.changedTouches[0], dx = tch.clientX - x0, dy = tch.clientY - y0; x0 = null;
+      if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.6 || Date.now() - t0 > 700) return;
+      const k = ORDER.indexOf(view) + (dx < 0 ? 1 : -1);
+      if (k >= 0 && k < ORDER.length) go(ORDER[k]);
+    }, { passive:true });
+  })();
   $('#toCal').onclick = () => { calSel = today(); calMonth = parseKey(today()); calMonth.setDate(1); go('cal'); };
   $('#prevM').innerHTML = icon(P.left); $('#nextM').innerHTML = icon(P.right);
   const shiftM = n => { calMonth.setMonth(calMonth.getMonth() + n); buzz(4); render(); };
